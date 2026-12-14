@@ -9,6 +9,11 @@
 <p align="center"><strong>Navigate your trading. Measure your edge.</strong></p>
 
 <p align="center">
+  <a href="./README.md"><img alt="English version — current language" src="https://img.shields.io/badge/ENGLISH-EN-007E77?style=for-the-badge&labelColor=08131F"></a>
+  <a href="./README.fa.md"><img alt="Persian version" src="https://img.shields.io/badge/PERSIAN-FA-334155?style=for-the-badge&labelColor=08131F"></a>
+</p>
+
+<p align="center">
   A local-first personal trading journal for documenting, measuring, and improving your trading.
   Every figure is computed from trades stored on your own device — no account, no cloud, no exchange connection.
 </p>
