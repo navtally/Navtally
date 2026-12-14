@@ -14,6 +14,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/navtally/Navtally/actions/workflows/ci.yml"><img alt="CI workflow status" src="https://img.shields.io/github/actions/workflow/status/navtally/Navtally/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=08131F"></a>
   <a href="https://github.com/navtally/Navtally/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/navtally/Navtally?style=for-the-badge&logo=github&logoColor=F4F7FA&color=007E77&labelColor=08131F"></a>
   <a href="https://github.com/navtally/Navtally/forks"><img alt="GitHub forks" src="https://img.shields.io/github/forks/navtally/Navtally?style=for-the-badge&logo=github&logoColor=F4F7FA&color=007E77&labelColor=08131F"></a>
   <a href="https://github.com/navtally/Navtally"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-007E77?style=for-the-badge&labelColor=08131F"></a>
