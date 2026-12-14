@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -48,15 +48,30 @@ interface SettingsRow {
 }
 
 const globalDatabase = globalThis as unknown as {
-  __northstarDatabase?: DatabaseSync;
-  __northstarDatabasePath?: string;
+  __navtallyDatabase?: DatabaseSync;
+  __navtallyDatabasePath?: string;
 };
 
+/**
+ * Resolve the SQLite file to use.
+ *
+ * `NAVTALLY_DB_PATH` is the preferred override and `NORTHSTAR_DB_PATH` is kept
+ * as a backward-compatible fallback. With no override, the default is
+ * `data/navtally.db`; if that file does not exist yet but a `data/northstar.db`
+ * from an earlier release does, the legacy file is reused so an upgrade never
+ * abandons an existing journal.
+ */
 export function databasePath(): string {
-  return (
-    process.env.NORTHSTAR_DB_PATH ??
-    path.join(process.cwd(), "data", "northstar.db")
-  );
+  const override =
+    process.env.NAVTALLY_DB_PATH || process.env.NORTHSTAR_DB_PATH;
+  if (override) return override;
+
+  const defaultPath = path.join(process.cwd(), "data", "navtally.db");
+  const legacyPath = path.join(process.cwd(), "data", "northstar.db");
+  if (!existsSync(defaultPath) && existsSync(legacyPath)) {
+    return legacyPath;
+  }
+  return defaultPath;
 }
 
 function migrate(db: DatabaseSync): void {
@@ -144,30 +159,30 @@ export function getDatabase(): DatabaseSync {
   const dbPath = databasePath();
 
   if (
-    globalDatabase.__northstarDatabase &&
-    globalDatabase.__northstarDatabasePath === dbPath
+    globalDatabase.__navtallyDatabase &&
+    globalDatabase.__navtallyDatabasePath === dbPath
   ) {
-    return globalDatabase.__northstarDatabase;
+    return globalDatabase.__navtallyDatabase;
   }
 
-  if (globalDatabase.__northstarDatabase) {
-    globalDatabase.__northstarDatabase.close();
+  if (globalDatabase.__navtallyDatabase) {
+    globalDatabase.__navtallyDatabase.close();
   }
 
   mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
   migrate(db);
 
-  globalDatabase.__northstarDatabase = db;
-  globalDatabase.__northstarDatabasePath = dbPath;
+  globalDatabase.__navtallyDatabase = db;
+  globalDatabase.__navtallyDatabasePath = dbPath;
   return db;
 }
 
 export function closeDatabase(): void {
-  if (globalDatabase.__northstarDatabase) {
-    globalDatabase.__northstarDatabase.close();
-    globalDatabase.__northstarDatabase = undefined;
-    globalDatabase.__northstarDatabasePath = undefined;
+  if (globalDatabase.__navtallyDatabase) {
+    globalDatabase.__navtallyDatabase.close();
+    globalDatabase.__navtallyDatabase = undefined;
+    globalDatabase.__navtallyDatabasePath = undefined;
   }
 }
 

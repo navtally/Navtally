@@ -78,12 +78,17 @@ SQLite persistence across connections.
 
 ## Data and persistence
 
-The database is created automatically at `data/northstar.db`. Override the path
-with `NORTHSTAR_DB_PATH` when running tests or an isolated instance:
+The database is created automatically at `data/navtally.db`. Override the path
+with `NAVTALLY_DB_PATH` when running tests or an isolated instance:
 
 ```bash
-NORTHSTAR_DB_PATH="$PWD/.test-data/demo.db" npm run dev
+NAVTALLY_DB_PATH="$PWD/.test-data/demo.db" npm run dev
 ```
+
+`NORTHSTAR_DB_PATH` is still honoured as a fallback for existing setups. When
+neither variable is set and `data/navtally.db` does not exist yet, an existing
+`data/northstar.db` written by an earlier release is reused automatically, so an
+upgrade never abandons an existing journal.
 
 On first launch the journal is empty. The default starting balance is `25,000`
 USD and can be changed from account settings. Existing trades are never seeded.
