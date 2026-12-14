@@ -1,0 +1,519 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Persian face. Vazirmatn is the approved primary Persian face, self-hosted
+ * from `public/fonts/Vazirmatn/` at the three weights the UI uses: 400 (body),
+ * 500 (medium) and 700 (bold). `font-*` utilities beyond these resolve to the
+ * nearest declared weight. English mode keeps Plus Jakarta Sans and JetBrains
+ * Mono untouched.
+ */
+@font-face {
+  font-family: "Vazirmatn";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/Vazirmatn/Vazirmatn-FD-Regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/Vazirmatn/Vazirmatn-FD-Medium.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Vazirmatn";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/Vazirmatn/Vazirmatn-FD-Bold.woff2") format("woff2");
+}
+
+@layer base {
+  /*
+   * Theme tokens. Defaults (:root) mirror the dark theme so the app is styled
+   * before hydration; `.dark` and `.light` set the active values. Every token's
+   * dark value equals the original v1.0.0 colour, preserving the dark design.
+   */
+  :root,
+  .dark {
+    color-scheme: dark;
+
+    --white: 255 255 255;
+
+    --ink-950: 6 7 10;
+    --ink-900: 9 11 17;
+    --ink-850: 12 15 22;
+    --ink-800: 17 21 30;
+    --ink-700: 23 28 39;
+
+    --slate-50: 248 250 252;
+    --slate-100: 241 245 249;
+    --slate-200: 226 232 240;
+    --slate-300: 203 213 225;
+    --slate-400: 148 163 184;
+    /* 500 was 100 116 139 (4.06:1 on the panel); lifted just enough to clear
+       4.5:1 while staying clearly muted against --slate-400. */
+    --slate-500: 116 134 158;
+    --slate-600: 71 85 105;
+    --slate-700: 51 65 85;
+    --slate-800: 30 41 59;
+    --slate-900: 15 23 42;
+    --slate-950: 2 6 23;
+
+    --panel: 11 14 21;
+    --surface: 10 13 19;
+    --elevated: 12 16 24;
+    --sidebar: 8 10 15;
+    --toast-success: 11 21 18;
+    --toast-error: 22 11 16;
+
+    /*
+     * Semantic tokens. The dark values are the original v1.0.0 hues, so the
+     * premium dark theme is preserved exactly; `.light` below swaps each one
+     * for a contrast-safe equivalent (see tests/contrast.test.ts).
+     */
+    --profit: 125 243 196;
+    --profit-strong: 69 227 167;
+    --loss: 253 164 175;
+    --loss-strong: 251 113 133;
+    --danger: 253 164 175;
+    --danger-strong: 251 113 133;
+    --danger-text: 254 205 211;
+    --danger-text-strong: 255 228 230;
+    --danger-muted: 161 130 136;
+    --danger-solid: 251 113 133;
+    --danger-solid-hover: 253 164 175;
+    --danger-solid-soft: 253 164 175;
+    --danger-soft-hover: 254 205 211;
+    --on-danger: 24 7 11;
+    --on-danger-soft: 4 17 11;
+    --warning: 252 211 77;
+    --warning-strong: 251 191 36;
+    --warning-text: 254 243 199;
+    --info: 103 232 249;
+    --info-strong: 34 211 238;
+    --info-solid: 103 232 249;
+    --info-solid-hover: 165 243 252;
+    --on-info: 4 17 11;
+    --accent: 196 181 253;
+    --accent-strong: 167 139 250;
+    --sky: 125 211 252;
+    --sky-strong: 56 189 248;
+    --slate-strong: 148 163 184;
+    --brand-blue: 147 197 253;
+    --brand-blue-strong: 96 165 250;
+    --primary: 125 243 196;
+    /* The shipped `hover:bg-mint-200` resolved to nothing (mint-200 was not in
+       the palette), so dark keeps an identical resting colour. */
+    --primary-hover: 125 243 196;
+    --on-primary: 4 17 11;
+    /* Pre-composited `bg-black/25` and `bg-black/(20|15|10)`. */
+    --field: 8 10 16;
+    --field-subtle: 9 12 18;
+    --selected: 255 255 255;
+    /* Solid fill behind a selected segment / chip: the old `bg-selected/9%`
+       pre-composited over the panel. Light mode uses a soft mint tint instead
+       of a heavy gray block (NS-U04). */
+    --selection: 33 36 42;
+
+    /* Approved brand mark + account avatar (logo art, not semantic text). */
+    --brand-glow: 69 227 167;
+    --brand-mid: 36 202 140;
+    --brand-border: 125 243 196;
+    --brand-from: 69 227 167;
+    --brand-via: 36 202 140;
+    --brand-to: 34 211 238;
+    --brand-glyph: 125 243 196;
+    --accent-mid: 139 92 246;
+    /* White initials on the old sky-400 start measured 2.14:1; the gradient is
+       deepened in hue only so initials clear 4.5:1 in both themes. */
+    --avatar-from: 3 105 161;
+    --avatar-to: 79 70 229;
+    --avatar-text: 255 255 255;
+
+    /*
+     * Focus indicators. The dark values are pre-composited equivalents of the
+     * shipped `ring-mint-400/50`, `border-mint-400/35` and `ring-rose-400/40`
+     * (blended over the panel), so dark focus looks the same as before; the
+     * light block swaps in solid, >=3:1 replacements.
+     */
+    --focus-ring: 125 243 196;
+    --focus-halo: 40 121 94;
+    --focus-border: 29 86 69;
+    --focus-danger: 107 54 66;
+
+    /* Data-visualisation hues (charts, meters) — matched to the palette. */
+    --viz-profit: 69 227 167;
+    --viz-profit-mid: 36 202 140;
+    --viz-profit-deep: 45 212 191;
+    --viz-profit-light: 125 243 196;
+    --viz-loss: 251 113 133;
+    --viz-neutral: 123 133 154;
+    --viz-dot: 8 13 18;
+    /* Chart furniture: grid, reference lines, axis labels and the hover dot. */
+    --viz-grid: 148 163 184;
+    --viz-axis: 123 133 154;
+  }
+
+  .light {
+    color-scheme: light;
+
+    --white: 15 23 42;
+    --ink-950: 255 255 255;
+    --ink-900: 248 250 252;
+    --ink-850: 241 245 249;
+    --ink-800: 226 232 240;
+    --ink-700: 203 213 225;
+
+    /* Slate text scale is inverted so headings/body stay readable on white. */
+    --slate-50: 15 23 42;
+    --slate-100: 15 23 42;
+    --slate-200: 15 23 42;
+    --slate-300: 30 41 59;
+    --slate-400: 71 85 105;
+    --slate-500: 95 111 133;
+    --slate-600: 82 96 117;
+    --slate-700: 100 116 139;
+    --slate-800: 226 232 240;
+    --slate-900: 241 245 249;
+    --slate-950: 248 250 252;
+
+    --panel: 255 255 255;
+    --surface: 255 255 255;
+    --elevated: 255 255 255;
+    --sidebar: 248 250 252;
+    --toast-success: 236 253 243;
+    --toast-error: 254 242 242;
+
+    /*
+     * Light counterparts of the semantic tokens. Each value is measured
+     * against the surfaces it is used on (white, slate-50, tinted callouts and
+     * soft fields); see tests/contrast.test.ts for the enforced ratios.
+     */
+    --profit: 11 107 79;
+    --profit-strong: 6 95 70;
+    --loss: 159 18 57;
+    --loss-strong: 190 18 60;
+    --danger: 159 18 57;
+    --danger-strong: 190 18 60;
+    --danger-text: 136 19 55;
+    --danger-text-strong: 122 20 48;
+    --danger-muted: 136 19 55;
+    --danger-solid: 201 51 77;
+    --danger-solid-hover: 179 36 61;
+    --danger-solid-soft: 201 51 77;
+    --danger-soft-hover: 179 36 61;
+    --on-danger: 255 255 255;
+    --on-danger-soft: 255 255 255;
+    --warning: 146 64 14;
+    --warning-strong: 180 83 9;
+    --warning-text: 120 53 15;
+    --info: 14 116 144;
+    --info-strong: 14 116 144;
+    --info-solid: 14 116 144;
+    --info-solid-hover: 21 94 117;
+    --on-info: 255 255 255;
+    --accent: 109 40 217;
+    --accent-strong: 109 40 217;
+    --sky: 12 74 110;
+    --sky-strong: 3 105 161;
+    --slate-strong: 100 116 139;
+    --brand-blue: 30 64 175;
+    --brand-blue-strong: 29 78 216;
+    --primary: 19 164 115;
+    --primary-hover: 22 168 120;
+    --on-primary: 4 17 11;
+    --field: 242 245 248;
+    --field-subtle: 245 247 250;
+    --selected: 15 23 42;
+    /* Selected chip fill: a soft mint tint reads as "chosen" rather than the
+       heavy gray that the old translucent slate produced over white. */
+    --selection: 226 238 233;
+
+    --brand-glow: 19 164 115;
+    --brand-mid: 36 202 140;
+    --brand-border: 19 164 115;
+    --brand-from: 19 164 115;
+    --brand-via: 36 202 140;
+    --brand-to: 14 116 144;
+    --brand-glyph: 19 164 115;
+    --accent-mid: 109 40 217;
+    --avatar-from: 3 105 161;
+    --avatar-to: 79 70 229;
+    --avatar-text: 255 255 255;
+
+    --focus-ring: 13 122 94;
+    --focus-halo: 4 120 87;
+    --focus-border: 4 120 87;
+    --focus-danger: 190 18 60;
+
+    --viz-profit: 4 120 87;
+    --viz-profit-mid: 4 120 87;
+    --viz-profit-deep: 6 95 70;
+    --viz-profit-light: 11 107 79;
+    --viz-loss: 190 18 60;
+    --viz-neutral: 95 111 133;
+    --viz-dot: 255 255 255;
+    --viz-grid: 100 116 139;
+    --viz-axis: 82 96 117;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    @apply min-h-screen bg-ink-950 font-sans text-slate-200 antialiased;
+    background-image:
+      radial-gradient(
+        ellipse 65% 45% at 50% -12%,
+        rgba(36, 202, 140, 0.055),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 35% 35% at 95% 22%,
+        rgba(99, 102, 241, 0.025),
+        transparent 75%
+      );
+    background-attachment: fixed;
+    font-feature-settings:
+      "ss01" 1,
+      "ss02" 1,
+      "cv01" 1;
+  }
+
+  ::selection {
+    background-color: rgba(69, 227, 167, 0.25);
+    color: rgb(var(--white));
+  }
+
+  select option {
+    background-color: rgb(var(--elevated));
+    color: rgb(var(--slate-300));
+  }
+
+  input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Sidebar offset for the main column, direction-aware. */
+  .app-main-offset {
+    padding-left: 0;
+  }
+  @media (min-width: 1024px) {
+    .app-main-offset {
+      padding-left: 264px;
+    }
+    [dir="rtl"] .app-main-offset {
+      padding-left: 0;
+      padding-right: 264px;
+    }
+  }
+}
+
+/*
+ * RTL mirroring for the physical utilities used across the app. `dir=rtl` set on
+ * <html> flips flow order; these rules mirror the remaining absolute offsets,
+ * paddings and borders.
+ */
+/* Persian typography wins over the layered `font-sans` utility (unlayered CSS
+   has higher precedence than @layer utilities). */
+.font-persian,
+html[lang="fa"] body {
+  font-family:
+    "Vazirmatn",
+    "Plus Jakarta Sans Variable",
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+
+/*
+ * Persian is a cursive script: positive letter-spacing breaks the joins between
+ * letters and makes labels look fragmented. Latin label styling keeps its size
+ * and weight but drops the tracking (and the irrelevant `uppercase`).
+ * `[class*="tracking-"]` also catches the arbitrary `tracking-[0.15em]` labels.
+ * The Latin brand wordmark is exempt — it is Latin in both languages.
+ */
+html[lang="fa"] [class*="tracking-"]:not(.brand-wordmark),
+html[lang="fa"] .uppercase:not(.brand-wordmark) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/*
+ * `font-mono` (JetBrains Mono) has no Persian glyphs, so `۱۲۳` silently fell
+ * back to the browser's default Arabic face and looked inconsistent next to its
+ * Latin labels. Keeping JetBrains first preserves the terminal look for tickers
+ * and Latin values; Persian digits resolve per-glyph to Vazirmatn instead.
+ * Tabular figures keep numeric columns aligned.
+ */
+html[lang="fa"] .font-mono {
+  font-family:
+    "JetBrains Mono Variable",
+    "Vazirmatn",
+    ui-monospace,
+    monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Persian labels are typically longer than their English sources. This lets a
+ * single-line `truncate` hint wrap to two lines instead of ending in an
+ * ellipsis mid-word. Only applied to `.metric-hint`, not globally.
+ */
+html[lang="fa"] .metric-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+[dir="rtl"] .text-left {
+  text-align: right;
+}
+[dir="rtl"] .text-right {
+  text-align: left;
+}
+[dir="rtl"] .pl-8 {
+  padding-left: 0;
+  padding-right: 2rem;
+}
+[dir="rtl"] .pl-2\.5 {
+  padding-left: 0;
+  padding-right: 0.625rem;
+}
+[dir="rtl"] .ml-0\.5 {
+  margin-left: 0;
+  margin-right: 0.125rem;
+}
+[dir="rtl"] .left-0 {
+  left: auto;
+  right: 0;
+}
+[dir="rtl"] .left-2\.5 {
+  left: auto;
+  right: 0.625rem;
+}
+[dir="rtl"] .right-0 {
+  right: auto;
+  left: 0;
+}
+[dir="rtl"] .right-2 {
+  right: auto;
+  left: 0.5rem;
+}
+[dir="rtl"] .right-3 {
+  right: auto;
+  left: 0.75rem;
+}
+[dir="rtl"] .right-4 {
+  right: auto;
+  left: 1rem;
+}
+[dir="rtl"] .-right-0\.5 {
+  right: auto;
+  left: -0.125rem;
+}
+[dir="rtl"] .-right-10 {
+  right: auto;
+  left: -2.5rem;
+}
+[dir="rtl"] .-right-14 {
+  right: auto;
+  left: -3.5rem;
+}
+[dir="rtl"] .-right-16 {
+  right: auto;
+  left: -4rem;
+}
+[dir="rtl"] .-right-20 {
+  right: auto;
+  left: -5rem;
+}
+[dir="rtl"] .-right-40 {
+  right: auto;
+  left: -10rem;
+}
+[dir="rtl"] .-left-3 {
+  left: auto;
+  right: -0.75rem;
+}
+[dir="rtl"] .-left-24 {
+  left: auto;
+  right: -6rem;
+}
+[dir="rtl"] .border-r {
+  border-right-width: 0;
+  border-left-width: 1px;
+}
+[dir="rtl"] .border-l {
+  border-left-width: 0;
+  border-right-width: 1px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(71, 85, 105, 0.55) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+  background-color: rgba(71, 85, 105, 0.55);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.7);
+}
+
+/*
+ * Keyboard focus for the Recharts accessibility layer. The chart surface is
+ * focusable (tabIndex = 0) so keyboard users can arrow through data points, but
+ * its outline was previously suppressed, leaving focus invisible. Restore a
+ * theme-aware ring using the shared focus token so it matches every other focus
+ * indicator in both themes. `!important` keeps it ahead of any inline surface
+ * styling, exactly as the old suppression did.
+ */
+.recharts-surface:focus-visible,
+.recharts-wrapper:focus-visible,
+.recharts-sector:focus-visible,
+.recharts-layer:focus-visible {
+  outline: 2px solid rgb(var(--focus-ring)) !important;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
