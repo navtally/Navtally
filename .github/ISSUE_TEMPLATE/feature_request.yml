@@ -1,0 +1,53 @@
+name: Feature request
+description: Suggest an improvement that fits Navtally's local-first design.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Navtally is intentionally small, local-first, and single-user. Features
+        that require accounts, cloud sync, exchange connections, or telemetry
+        are out of scope.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the situation or workflow, not the implementation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Expected benefit
+      description: How would this help your trading journaling or review?
+    validations:
+      required: true
+
+  - type: textarea
+    id: local-first
+    attributes:
+      label: How does this fit the local-first, single-user design?
+      description: |
+        Explain how it works without accounts, cloud services, exchange
+        connections, or external APIs.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Optional. Existing workflows or workarounds you have tried.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmation
+      options:
+        - label: This request can be implemented without accounts, cloud sync, exchange connections, or telemetry.
+          required: true

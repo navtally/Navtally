@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "ci-${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify (Node.js ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.13.0 is the documented compatibility floor: `node:sqlite` is
+        # available without `--experimental-sqlite` from this release onward.
+        # 24.x and 26.x are the supported LTS lines. The floor is a
+        # compatibility test, not a recommendation to run outdated runtimes.
+        node: ["22.13.0", "24.x", "26.x"]
+
+    env:
+      # Anonymous framework telemetry is disabled in CI. Navtally never
+      # transmits trading data, but a build runner has no reason to send
+      # framework usage telemetry either.
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # `npm run verify` runs typecheck, lint, tests and a production build.
+      #
+      # No global database override is set here on purpose: the test suite
+      # isolates itself into unique `.test-data/` directories through
+      # NAVTALLY_DB_PATH / NORTHSTAR_DB_PATH, and a job-level override would
+      # take precedence over those per-test paths and defeat that isolation.
+      # The runner is disposable and `data/` is git-ignored.
+      - name: Verify (typecheck, lint, test, build)
+        run: npm run verify
