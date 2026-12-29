@@ -22,7 +22,7 @@ export async function PUT(request: Request) {
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
 
-  const settingsResult = validateSettingsInput(body.value);
+  const settingsResult = validateSettingsInput(body.value, getSettings().initialBalance);
   const preferencesResult = validatePreferencesInput(body.value);
 
   // Language/theme are optional for backward compatibility with the v1 contract

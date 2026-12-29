@@ -28,7 +28,7 @@ import type {
   TradeStatus,
   TradeView,
 } from "@/lib/types";
-import { validateTradeInput } from "@/lib/validation";
+import { decimalText, parseNumeric, validateTradeInput } from "@/lib/validation";
 
 interface TradeModalProps {
   open: boolean;
@@ -102,26 +102,22 @@ function formFromTrade(trade: TradeView): FormState {
     entryTime: entry.time,
     exitDate: exit?.date ?? "",
     exitTime: exit?.time ?? "",
-    entryPrice: String(trade.entryPrice),
-    exitPrice: trade.exitPrice === null ? "" : String(trade.exitPrice),
-    markPrice:
-      trade.markPrice === null
-        ? String(trade.entryPrice)
-        : String(trade.markPrice),
-    margin: String(trade.margin),
-    leverage: String(trade.leverage),
-    tradingFees: String(trade.tradingFees),
-    fundingFees: String(trade.fundingFees),
-    stopLoss: trade.stopLoss === null ? "" : String(trade.stopLoss),
-    takeProfit: trade.takeProfit === null ? "" : String(trade.takeProfit),
+    entryPrice: decimalText(trade.entryPrice),
+    exitPrice: trade.exitPrice === null ? "" : decimalText(trade.exitPrice),
+    markPrice: trade.markPrice === null ? "" : decimalText(trade.markPrice),
+    margin: decimalText(trade.margin),
+    leverage: decimalText(trade.leverage),
+    tradingFees: decimalText(trade.tradingFees),
+    fundingFees: decimalText(trade.fundingFees),
+    stopLoss: trade.stopLoss === null ? "" : decimalText(trade.stopLoss),
+    takeProfit: trade.takeProfit === null ? "" : decimalText(trade.takeProfit),
     strategy: trade.strategy,
     notes: trade.notes,
   };
 }
 
-function asNumber(value: string): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : 0;
+function asNumber(value: string, stored?: number | null): number {
+  return parseNumeric(value, stored) ?? 0;
 }
 
 const inputClass = (hasError: boolean) =>
@@ -259,15 +255,17 @@ export function TradeModal({
     }
   };
 
+  const original = mode === "edit" ? trade : null;
   const preview = useMemo(() => {
-    const entryPrice = asNumber(form.entryPrice);
-    const margin = asNumber(form.margin);
-    const leverage = asNumber(form.leverage);
-    const exitPrice = asNumber(form.exitPrice);
-    const markPrice = asNumber(form.markPrice) || entryPrice;
+    const entryPrice = asNumber(form.entryPrice, original?.entryPrice);
+    const margin = asNumber(form.margin, original?.margin);
+    const leverage = asNumber(form.leverage, original?.leverage);
+    const exitPrice = asNumber(form.exitPrice, original?.exitPrice);
+    const markPrice = asNumber(form.markPrice, original?.markPrice) || entryPrice;
     if (
       entryPrice <= 0 ||
       margin <= 0 ||
+      !Number.isInteger(leverage) ||
       leverage <= 0 ||
       (form.status === "Closed" && exitPrice <= 0)
     ) {
@@ -282,8 +280,8 @@ export function TradeModal({
       markPrice,
       margin,
       leverage,
-      tradingFees: asNumber(form.tradingFees),
-      fundingFees: asNumber(form.fundingFees),
+      tradingFees: asNumber(form.tradingFees, original?.tradingFees),
+      fundingFees: asNumber(form.fundingFees, original?.fundingFees),
     });
   }, [
     form.entryPrice,
@@ -295,6 +293,7 @@ export function TradeModal({
     form.side,
     form.status,
     form.tradingFees,
+    original,
   ]);
 
   const handleStatusChange = (status: TradeStatus) => {
@@ -331,7 +330,7 @@ export function TradeModal({
     if (submitting) return;
     setFormError(null);
 
-    const result = validateTradeInput(form, today);
+    const result = validateTradeInput(form, today, original);
     if (!result.value) {
       setErrors(translateFieldErrors(result.errors, language));
       setFormError(
@@ -694,9 +693,8 @@ export function TradeModal({
                 >
                   <input
                     id="trade-entry-price"
-                    type="number"
-                    step="any"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={form.entryPrice}
                     onChange={(event) =>
                       update("entryPrice", event.target.value)
@@ -724,9 +722,8 @@ export function TradeModal({
                 >
                   <input
                     id={isClosed ? "trade-exit-price" : "trade-mark-price"}
-                    type="number"
-                    step="any"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={isClosed ? form.exitPrice : form.markPrice}
                     onChange={(event) =>
                       update(
@@ -760,9 +757,8 @@ export function TradeModal({
                 >
                   <input
                     id="trade-margin"
-                    type="number"
-                    step="any"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={form.margin}
                     onChange={(event) => update("margin", event.target.value)}
                     placeholder="1000.00"
@@ -782,9 +778,8 @@ export function TradeModal({
                   <div className="flex gap-2">
                     <input
                       id="trade-leverage"
-                      type="number"
-                      step="1"
-                      min="1"
+                      type="text"
+                      inputMode="decimal"
                       max="125"
                       value={form.leverage}
                       onChange={(event) =>
@@ -830,9 +825,8 @@ export function TradeModal({
                 >
                   <input
                     id="trade-trading-fees"
-                    type="number"
-                    step="any"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={form.tradingFees}
                     onChange={(event) =>
                       update("tradingFees", event.target.value)
@@ -854,8 +848,8 @@ export function TradeModal({
                 >
                   <input
                     id="trade-funding-fees"
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
                     value={form.fundingFees}
                     onChange={(event) =>
                       update("fundingFees", event.target.value)
@@ -877,9 +871,8 @@ export function TradeModal({
                 >
                   <input
                     id="trade-stop-loss"
-                    type="number"
-                    step="any"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={form.stopLoss}
                     onChange={(event) => update("stopLoss", event.target.value)}
                     placeholder="0.00"
@@ -898,9 +891,8 @@ export function TradeModal({
                 >
                   <input
                     id="trade-take-profit"
-                    type="number"
-                    step="any"
-                    min="0"
+                    type="text"
+                    inputMode="decimal"
                     value={form.takeProfit}
                     onChange={(event) =>
                       update("takeProfit", event.target.value)
@@ -1004,8 +996,8 @@ export function TradeModal({
                       </span>
                       <span className="font-mono text-[11px] text-slate-400">
                         {format.formatMoney(
-                          asNumber(form.tradingFees) +
-                            asNumber(form.fundingFees),
+                          asNumber(form.tradingFees, original?.tradingFees) +
+                            asNumber(form.fundingFees, original?.fundingFees),
                           currency,
                         )}
                       </span>

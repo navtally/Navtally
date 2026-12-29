@@ -3,6 +3,8 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
+import type { RestoredTrade } from "@/lib/csv";
+import { assertSupportedPositions } from "@/lib/validation";
 import { calculatePosition } from "@/lib/finance";
 import { coerceLanguage, coerceTheme } from "@/lib/preferences";
 import type {
@@ -274,7 +276,7 @@ export function listTrades(): TradeRecord[] {
   const rows = db
     .prepare(
       `SELECT * FROM trades
-       ORDER BY entry_date DESC, entry_time DESC, created_at DESC`,
+       ORDER BY entry_date DESC, entry_time DESC, created_at DESC, id DESC`,
     )
     .all() as unknown as TradeRow[];
 
@@ -335,6 +337,7 @@ export function createTrade(
   input: TradeInput,
   id = randomUUID(),
 ): TradeRecord {
+  assertSupportedPositions([input]);
   const db = getDatabase();
   const now = new Date().toISOString();
   db.prepare(INSERT_SQL).run(...insertParams(id, input, now, now));
@@ -344,8 +347,10 @@ export function createTrade(
 }
 
 export function updateTrade(id: string, input: TradeInput): TradeRecord | null {
+  const previous = getTrade(id);
+  if (!previous) return null;
+  assertSupportedPositions([input], previous);
   const db = getDatabase();
-  if (!getTrade(id)) return null;
   const now = new Date().toISOString();
   db.prepare(
     `UPDATE trades SET
@@ -388,6 +393,7 @@ export function deleteTrade(id: string): boolean {
 }
 
 export function appendTrades(trades: TradeInput[]): number {
+  assertSupportedPositions(trades);
   const db = getDatabase();
   const now = new Date().toISOString();
   const insert = db.prepare(INSERT_SQL);
@@ -405,10 +411,15 @@ export function appendTrades(trades: TradeInput[]): number {
   }
 }
 
-export function replaceJournal(input: {
+interface Replacement {
   settings?: { initialBalance: number; currency: Currency };
-  trades: TradeInput[];
-}): void {
+  trades: RestoredTrade[];
+}
+
+export function replaceJournal(input: Replacement): void;
+export function replaceJournal<T>(input: Replacement, beforeCommit: () => T): T;
+export function replaceJournal<T>(input: Replacement, beforeCommit?: () => T) {
+  assertSupportedPositions(input.trades, "restore");
   const db = getDatabase();
   const now = new Date().toISOString();
   const insert = db.prepare(INSERT_SQL);
@@ -417,8 +428,8 @@ export function replaceJournal(input: {
   try {
     db.prepare("DELETE FROM trades").run();
     for (const trade of input.trades) {
-      const createdAt = now;
-      insert.run(...insertParams(randomUUID(), trade, createdAt, createdAt));
+      const createdAt = trade.createdAt ?? now;
+      insert.run(...insertParams(trade.id ?? randomUUID(), trade, createdAt, trade.updatedAt ?? createdAt));
     }
     if (input.settings) {
       db.prepare(
@@ -431,7 +442,11 @@ export function replaceJournal(input: {
         now,
       );
     }
+    // A large restore may fail while constructing the journal response.
+    // Finish that synchronous work while rollback is still possible.
+    const result = beforeCommit?.();
     db.exec("COMMIT");
+    return result;
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;

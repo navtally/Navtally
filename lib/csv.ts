@@ -8,6 +8,9 @@ import type {
   TradeView,
 } from "@/lib/types";
 import {
+  decimalText,
+  parseJournalJson,
+  snapshotBaseline,
   validateSettingsInput,
   validateTradeInput,
 } from "@/lib/validation";
@@ -99,7 +102,7 @@ function escapeCell(
   value: string | number | null | undefined,
   text = false,
 ): string {
-  const raw = value === null || value === undefined ? "" : String(value);
+  const raw = typeof value === "number" ? decimalText(value) : String(value ?? "");
   const valueText = text ? escapeSpreadsheetText(raw) : raw;
   if (/[",\n\r]/.test(valueText)) {
     return `"${valueText.replaceAll('"', '""')}"`;
@@ -207,6 +210,28 @@ function normalizeHeader(value: string): string {
   return value.trim().toLowerCase().replace(/[\s-]+/g, "_");
 }
 
+// Only persisted inputs participate. IDs, timestamps and calculated columns
+// are absent from CSV and must not mask repeated exports.
+function tradeKey(trade: TradeInput): string {
+  return JSON.stringify([
+    trade.symbol, trade.side, trade.status, trade.entryDate, trade.entryTime,
+    trade.exitDate, trade.exitTime, trade.entryPrice, trade.exitPrice,
+    trade.markPrice, trade.margin, trade.leverage, trade.tradingFees,
+    trade.fundingFees, trade.stopLoss, trade.takeProfit, trade.strategy, trade.notes,
+  ]);
+}
+
+export function duplicateIndexes(incoming: TradeInput[], existing: TradeInput[]) {
+  const seen = new Set(existing.map(tradeKey));
+  const duplicates: number[] = [];
+  incoming.forEach((trade, index) => {
+    const key = tradeKey(trade);
+    if (seen.has(key)) duplicates.push(index);
+    seen.add(key);
+  });
+  return duplicates;
+}
+
 export interface CsvImportResult {
   trades: TradeInput[];
   errors: string[];
@@ -267,6 +292,15 @@ export function parseTradesCsv(text: string, today = todayIsoUtc()): CsvImportRe
   const getText = (row: string[], name: string): string =>
     versioned ? restoreSpreadsheetText(get(row, name)) : get(row, name);
 
+  // Older versioned exports used Number.toString() for very small prices.
+  const numeric = (row: string[], name: string) => {
+    const value = get(row, name);
+    if (versioned && value.includes("e") && String(Number(value)) === value) {
+      return decimalText(Number(value));
+    }
+    return value;
+  };
+
   const trades: TradeInput[] = [];
   const errors: string[] = [];
 
@@ -274,9 +308,13 @@ export function parseTradesCsv(text: string, today = todayIsoUtc()): CsvImportRe
     const row = rows[index];
     if (row.every((value) => value.trim() === "")) continue;
 
+    if (row.length > headers.length) {
+      errors.push("Row " + (index + 1) + ": Too many columns. Check decimal separators.");
+      continue;
+    }
     const status =
       get(row, "status") ||
-      (get(row, "exit_date") || get(row, "exit_price") ? "Closed" : "Open");
+      (get(row, "exit_date") || numeric(row, "exit_price") ? "Closed" : "Open");
 
     const result = validateTradeInput(
       {
@@ -287,15 +325,15 @@ export function parseTradesCsv(text: string, today = todayIsoUtc()): CsvImportRe
         entryTime: get(row, "entry_time") || "00:00",
         exitDate: get(row, "exit_date"),
         exitTime: get(row, "exit_time") || "00:00",
-        entryPrice: get(row, "entry_price"),
-        exitPrice: get(row, "exit_price"),
-        markPrice: get(row, "mark_price"),
-        margin: get(row, "margin"),
-        leverage: get(row, "leverage"),
-        tradingFees: get(row, "trading_fees") || "0",
-        fundingFees: get(row, "funding_fees") || "0",
-        stopLoss: get(row, "stop_loss"),
-        takeProfit: get(row, "take_profit"),
+        entryPrice: numeric(row, "entry_price"),
+        exitPrice: numeric(row, "exit_price"),
+        markPrice: numeric(row, "mark_price"),
+        margin: numeric(row, "margin"),
+        leverage: numeric(row, "leverage"),
+        tradingFees: numeric(row, "trading_fees") || "0",
+        fundingFees: numeric(row, "funding_fees") || "0",
+        stopLoss: numeric(row, "stop_loss"),
+        takeProfit: numeric(row, "take_profit"),
         strategy: getText(row, "strategy"),
         notes: getText(row, "notes"),
       },
@@ -343,9 +381,11 @@ export function buildBackup(
   };
 }
 
+export type RestoredTrade = TradeInput & Partial<Pick<TradeRecord, "id" | "createdAt" | "updatedAt">>;
+
 export interface BackupImportResult {
   settings: { initialBalance: number; currency: Currency } | null;
-  trades: TradeInput[];
+  trades: RestoredTrade[];
   errors: string[];
 }
 
@@ -355,11 +395,18 @@ export function parseBackup(
 ): BackupImportResult {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = parseJournalJson(text);
   } catch {
     return { settings: null, trades: [], errors: ["File is not valid JSON."] };
   }
 
+  return validateBackup(parsed, today);
+}
+
+export function validateBackup(
+  parsed: unknown,
+  today = todayIsoUtc(),
+): BackupImportResult {
   if (!parsed || typeof parsed !== "object") {
     return { settings: null, trades: [], errors: ["Backup file is empty."] };
   }
@@ -389,24 +436,42 @@ export function parseBackup(
     return { settings: null, trades: [], errors: ["Backup has no trades array."] };
   }
 
-  if (backup.trades.length > 20_000) {
-    return {
-      settings: null,
-      trades: [],
-      errors: ["Backup contains too many trades (maximum 20,000)."],
-    };
-  }
-
-  const settingsResult = validateSettingsInput(backup.settings);
+  // Only a stored snapshot can supply pre-existing binary64 values. Plain
+  // v1 input rows and quoted numbers still have to meet new-entry precision.
+  const snapshot = backup.app === BACKUP_APP_ID && typeof backup.exportedAt === "string" &&
+    Number.isFinite(Date.parse(backup.exportedAt));
+  const settingsResult = validateSettingsInput(
+    backup.settings,
+    snapshot ? backup.settings?.initialBalance : undefined,
+  );
   const errors: string[] = Object.entries(settingsResult.errors).map(
     ([field, message]) => `Settings · ${field}: ${message}`,
   );
-  const trades: TradeInput[] = [];
+  const trades: RestoredTrade[] = [];
+  const ids = new Set<string>();
 
   backup.trades.forEach((item, index) => {
-    const result = validateTradeInput(item, today);
+    if (errors.length >= 30) return;
+    const previous = snapshot ? snapshotBaseline(item) : undefined;
+    const result = validateTradeInput(item, today, previous);
     if (result.value) {
-      trades.push(result.value);
+      // Legacy rows without identity follow file order for tied timestamps.
+      const id = item.id ?? `legacy-${String(index).padStart(12, "0")}`;
+      const createdAt = item.createdAt ?? "1970-01-01T00:00:00.000Z";
+      const updatedAt = item.updatedAt ?? createdAt;
+      if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id) || ids.has(id)) {
+        errors.push(`Trade ${index + 1}: Invalid or duplicate trade ID.`);
+        return;
+      }
+      if (![createdAt, updatedAt].every((date) =>
+        typeof date === "string" && Number.isFinite(Date.parse(date)) &&
+        new Date(date).toISOString() === date
+      )) {
+        errors.push(`Trade ${index + 1}: Invalid trade timestamp.`);
+        return;
+      }
+      ids.add(id);
+      trades.push({ ...result.value, id, createdAt, updatedAt });
     } else {
       const rowErrors = Object.entries(result.errors)
         .map(([field, message]) => `${field}: ${message}`)

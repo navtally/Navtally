@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -21,11 +21,13 @@ import {
   isWithinByteLimit,
   MAX_IMPORT_BYTES,
 } from "@/lib/import-limits";
-import type { DashboardData } from "@/lib/types";
+import { duplicateIndexes, parseTradesCsv } from "@/lib/csv";
+import type { DashboardData, TradeView } from "@/lib/types";
 
 interface DataModalProps {
   open: boolean;
   totalTrades: number;
+  trades: TradeView[];
   onClose: () => void;
   onImported: (data: DashboardData, message: string) => void;
 }
@@ -34,7 +36,7 @@ interface PendingFile {
   kind: "csv" | "json";
   name: string;
   size: number;
-  content: string;
+  content: string | File;
 }
 
 const MAX_BYTES = MAX_IMPORT_BYTES;
@@ -53,12 +55,26 @@ function formatBytes(
 export function DataModal({
   open,
   totalTrades,
+  trades,
   onClose,
   onImported,
 }: DataModalProps) {
   const { t, format, language } = useApp();
   const [pending, setPending] = useState<PendingFile | null>(null);
   const [csvMode, setCsvMode] = useState<"append" | "replace">("append");
+  const [choice, setChoice] = useState<"skip" | "retain" | null>(null);
+  const [refreshed, setRefreshed] = useState<number[] | null>(null);
+  const rows = useMemo(() => {
+    if (typeof pending?.content !== "string") return [];
+    const result = parseTradesCsv(pending.content);
+    return result.errors.length ? [] : result.trades;
+  }, [pending]);
+  const matches = useMemo(() => {
+    if (refreshed !== null) return refreshed;
+    if (!rows.length) return [];
+    return duplicateIndexes(rows, csvMode === "append" ? trades : []);
+  }, [rows, csvMode, trades, refreshed]);
+  const needsReview = matches.length > 0 || refreshed !== null;
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<string[]>([]);
@@ -67,6 +83,8 @@ export function DataModal({
 
   const resetState = () => {
     setPending(null);
+    setChoice(null);
+    setRefreshed(null);
     setCsvMode("append");
     setImporting(false);
     setError(null);
@@ -88,7 +106,17 @@ export function DataModal({
     setError(null);
     setDetails([]);
     setPending(null);
+    setChoice(null);
+    setRefreshed(null);
     if (!file) return;
+    if (file.size === 0) {
+      setError(t("The selected file is empty."));
+      return;
+    }
+    if (kind === "json") {
+      setPending({ kind, name: file.name, size: file.size, content: file });
+      return;
+    }
     if (file.size > MAX_BYTES) {
       setError(t("The selected file is larger than 8 MB."));
       return;
@@ -114,7 +142,7 @@ export function DataModal({
   };
 
   const runImport = async () => {
-    if (!pending || importing) return;
+    if (!pending || importing || (needsReview && !choice)) return;
     setImporting(true);
     setError(null);
     setDetails([]);
@@ -126,8 +154,14 @@ export function DataModal({
         mode: string;
       }>("/api/import", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        headers: {
+          "Content-Type": "application/json",
+          ...(pending.kind === "json" ? { "X-Navtally-Backup": "1" } : {}),
+        },
+        body: pending.content instanceof File ? pending.content : JSON.stringify({
+          duplicates: choice,
+          preview: matches,
+          reviewRequired: needsReview,
           kind: pending.kind,
           content: pending.content,
           mode: pending.kind === "csv" ? csvMode : "replace",
@@ -150,6 +184,12 @@ export function DataModal({
       resetState();
     } catch (caught) {
       if (caught instanceof ApiError) {
+        if (caught.status === 409 && pending.kind === "csv") {
+          setChoice(null);
+          if (caught.preview?.every((index) => index < rows.length)) {
+            setRefreshed(caught.preview);
+          }
+        }
         setError(translateServerMessage(caught.message, language));
         setDetails(
           (caught.details ?? []).map((detail) =>
@@ -245,7 +285,13 @@ export function DataModal({
               <div className="flex w-fit rounded-xl border border-white/[0.07] bg-field p-1">
                 <button
                   type="button"
-                  onClick={() => setCsvMode("append")}
+                  disabled={importing}
+                  onClick={() => {
+                    if (csvMode === "append") return;
+                    setChoice(null);
+                    setRefreshed(null);
+                    setCsvMode("append");
+                  }}
                   aria-pressed={csvMode === "append"}
                   className={`rounded-lg px-3 py-1.5 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focusHalo ${
                     csvMode === "append"
@@ -257,7 +303,13 @@ export function DataModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCsvMode("replace")}
+                  disabled={importing}
+                  onClick={() => {
+                    if (csvMode === "replace") return;
+                    setChoice(null);
+                    setRefreshed(null);
+                    setCsvMode("replace");
+                  }}
                   aria-pressed={csvMode === "replace"}
                   className={`rounded-lg px-3 py-1.5 text-[10px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focusHalo ${
                     csvMode === "replace"
@@ -284,6 +336,7 @@ export function DataModal({
             </div>
 
             <input
+              disabled={importing}
               ref={csvInputRef}
               id="csv-file"
               type="file"
@@ -321,6 +374,7 @@ export function DataModal({
 
           <div className="mt-3 flex items-center justify-end">
             <input
+              disabled={importing}
               ref={jsonInputRef}
               id="json-file"
               type="file"
@@ -381,6 +435,30 @@ export function DataModal({
               </div>
             </div>
 
+            {needsReview && (
+              <fieldset className="mt-3 text-xs">
+                <legend>{t("Exact duplicate trades")} · {format.formatNumber(matches.length)}</legend>
+                <div className="my-2 max-h-28 overflow-auto">
+                  {matches.slice(0, 100).map((index) => (
+                    <p key={index} dir="ltr">
+                      #{format.formatNumber(index + 1)} · {rows[index].symbol} ·{" "}
+                      {rows[index].entryDate} {rows[index].entryTime} ·{" "}
+                      {t(rows[index].side)} · {rows[index].entryPrice}
+                    </p>
+                  ))}
+                  {matches.length > 100 && <p>{t("Showing the first 100 matches.")}</p>}
+                </div>
+                {matches.length === 0 && <p>{t("No duplicates remain. Confirm to keep all rows.")}</p>}
+                {(["skip", "retain"] as const).map((option) => (
+                  option === "skip" && matches.length === 0 ? null :
+                  <label key={option} className="me-4 inline-flex items-center gap-1">
+                    <input type="radio" name="duplicates" disabled={importing}
+                      checked={choice === option} onChange={() => setChoice(option)} />
+                    {t(option === "skip" ? "Skip duplicates" : "Keep all rows")}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             {pending.kind === "json" ? (
               <p className="mt-3 text-[10px] leading-5 text-dangerText/80">
                 {t(
@@ -401,7 +479,7 @@ export function DataModal({
               <button
                 type="button"
                 onClick={() => void runImport()}
-                disabled={importing}
+                disabled={importing || (needsReview && !choice)}
                 className={`inline-flex h-9 items-center justify-center gap-2 rounded-xl px-3 text-[10px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
                   pending.kind === "json"
                     ? "bg-dangerSolidSoft text-onDangerSoft hover:bg-dangerSoftHover"

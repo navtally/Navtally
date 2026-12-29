@@ -22,7 +22,7 @@
   <a href="https://github.com/navtally/Navtally/actions/workflows/ci.yml"><img alt="CI workflow status" src="https://img.shields.io/github/actions/workflow/status/navtally/Navtally/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=08131F"></a>
   <a href="https://github.com/navtally/Navtally/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/navtally/Navtally?style=for-the-badge&logo=github&logoColor=F4F7FA&color=007E77&labelColor=08131F"></a>
   <a href="https://github.com/navtally/Navtally/forks"><img alt="GitHub forks" src="https://img.shields.io/github/forks/navtally/Navtally?style=for-the-badge&logo=github&logoColor=F4F7FA&color=007E77&labelColor=08131F"></a>
-  <a href="https://github.com/navtally/Navtally"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-007E77?style=for-the-badge&labelColor=08131F"></a>
+  <a href="https://github.com/navtally/Navtally"><img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-007E77?style=for-the-badge&labelColor=08131F"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-007E77?style=for-the-badge&labelColor=08131F"></a>
   <a href="https://nodejs.org"><img alt="Node.js 22.13.0 or newer" src="https://img.shields.io/badge/Node.js-%E2%89%A522.13.0-007E77?style=for-the-badge&logo=nodedotjs&logoColor=00C9BA&labelColor=08131F"></a>
   <a href="#data-privacy-and-persistence"><img alt="Local-first, no cloud" src="https://img.shields.io/badge/Local--first-No%20Cloud-007E77?style=for-the-badge&labelColor=08131F"></a>
@@ -212,6 +212,9 @@ NAVTALLY_DB_PATH="$PWD/.test-data/demo.db" npm run dev
   <li><strong>Data → Full JSON backup:</strong> معاملات را همراه با موجودی اولیه و واحد پول حساب صادر می‌کند. تنظیمات رابط کاربری مانند زبان و پوسته به‌صورت محلی ذخیره می‌شوند و <strong>جزء فایل بکاپ نیستند</strong>.</li>
   <li><strong>Trades CSV:</strong> فهرست معاملات را برای استفاده در نرم‌افزارهای صفحه‌گسترده صادر می‌کند.</li>
   <li>بازیابی بکاپ JSON، ژورنال فعلی را در قالب یک تراکنش جایگزین می‌کند؛ ورود اطلاعات CSV نیز امکان افزودن معاملات یا جایگزینی آن‌ها را دارد.</li>
+  <li>محدودیت ۸ مگابایت فقط برای CSV است. پشتیبان JSON شناسه و زمان ثبت معاملات را نگه می‌دارد.</li>
+  <li>هنگام افزودن، ردیف‌ها با ژورنال و ردیف‌های قبلی فایل مقایسه می‌شوند. هنگام جایگزینی فقط ردیف‌های قبلی فایل بررسی می‌شوند. می‌توانید موارد تکراری را رد کنید یا همهٔ ردیف‌ها را نگه دارید.</li>
+  <li>عددها را با نقطهٔ اعشار و بدون جداکنندهٔ هزارگان وارد کنید. سود و زیان خالص هر معامله پس از محاسبهٔ کارمزد و فاندینگ به سنت گرد می‌شود. در نیم‌سنت دقیق، گرد کردن در جهت دور شدن از صفر است.</li>
   <li>فایل‌های نامعتبر پیش از اعمال تغییرات اعتبارسنجی می‌شوند و در صورت وجود خطا، پایگاه داده بدون تغییر باقی می‌ماند.</li>
 </ul>
 

@@ -539,6 +539,7 @@ export function Dashboard({ initialData }: DashboardProps) {
       />
 
       <DataModal
+        trades={trades}
         open={dataOpen}
         totalTrades={summary.totalTrades}
         onClose={() => setDataOpen(false)}

@@ -1,3 +1,4 @@
+import { calculatePosition } from "@/lib/finance";
 import {
   dateTimeMs,
   isValidIsoDate,
@@ -9,6 +10,7 @@ import type {
   Currency,
   ThemePreference,
   TradeInput,
+  TradeRecord,
   TradeSide,
   TradeStatus,
 } from "@/lib/types";
@@ -23,23 +25,80 @@ function readText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function parseNumeric(value: unknown): number | null {
+// Expand tiny prices printed in exponential notation for plain-decimal fields.
+export function decimalText(value: number): string {
+  const text = String(value);
+  if (!text.includes("e")) return text;
+  const [mantissa, exponent] = Math.abs(value).toString().split("e");
+  const digits = mantissa.replace(".", "");
+  const point = 1 + Number(exponent);
+  const sign = value < 0 ? "-" : "";
+  if (point <= 0) return sign + "0." + "0".repeat(-point) + digits;
+  if (point >= digits.length) return sign + digits.padEnd(point, "0");
+  return sign + digits.slice(0, point) + "." + digits.slice(point);
+}
+
+const PRECISION_ERROR = "Use at most 15 significant digits and 18 decimal places.";
+
+// SQLite REAL and JS numbers share binary64 storage. Count meaningful
+// digits, ignoring padding but retaining leading fractional zeros for scale.
+function supportedPrecision(text: string): boolean {
+  const [mantissa, exponent = "0"] = text.toLowerCase().split("e");
+  const [whole, fraction = ""] = mantissa.split(".");
+  const digits = (whole + fraction).replace(/^[+-]?0*/, "");
+  let count = digits.length;
+  while (count > 0 && digits[count - 1] === "0") count--;
+  const places = fraction.length - Number(exponent) - (digits.length - count);
+  return !count || (count <= 15 && places <= 18 && count - places <= 15);
+}
+
+// A v1 export uses JSON.stringify's shortest round-tripping binary64 token.
+// Keep noncanonical excess digits as text so JSON.parse cannot silently
+// collapse a changed value onto the existing number before field validation.
+export function parseJournalJson(text: string): unknown {
+  return JSON.parse(text, (_key, value, context?: { source?: string }) => {
+    if (
+      typeof value === "number" && context?.source &&
+      !supportedPrecision(context.source) && context.source !== JSON.stringify(value)
+    ) {
+      return context.source;
+    }
+    return value;
+  });
+}
+
+export function parseNumeric(value: unknown, stored?: unknown): number | null {
+  // Permit the original binary64 value or its unchanged plain-decimal form.
+  // Never compare a newly entered string after coercing it to a double.
+  if (typeof stored === "number" && Number.isFinite(stored)) {
+    const text = decimalText(stored);
+    if ((Object.is(value, stored) || value === text) && Object.is(Number(text), stored)) {
+      return stored;
+    }
+  }
   if (typeof value === "number") {
-    return Number.isFinite(value) ? value : null;
+    return Number.isFinite(value) && supportedPrecision(String(value)) ? value : null;
   }
   if (typeof value !== "string" || value.trim() === "") return null;
-  const cleaned = value
-    .replace(/[,\s₮$]/g, "")
-    .replace(/usdt$/i, "")
-    .trim();
-  if (cleaned === "") return null;
+  const cleaned = value.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(cleaned)) return null;
+  if (!supportedPrecision(cleaned)) return null;
   const parsed = Number(cleaned);
+  if (parsed === 0 && /[1-9]/.test(cleaned)) return null;
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function numericError(value: unknown): string {
+  if (typeof value === "number" || (typeof value === "string" &&
+    /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(value.trim()))) {
+    return PRECISION_ERROR;
+  }
+  return "Use a decimal number with a dot and no grouping separators.";
 }
 
 function isProvided(value: unknown): boolean {
   if (value === null || value === undefined) return false;
-  if (typeof value === "string") return value.trim() !== "";
+  if (typeof value === "string") return value !== "";
   return true;
 }
 
@@ -70,12 +129,24 @@ export function normalizeCurrency(value: unknown): Currency | null {
 export function validateTradeInput(
   raw: unknown,
   today = todayIsoUtc(),
+  previous?: TradeInput | null,
 ): ValidationResult {
   const input = (raw ?? {}) as Record<string, unknown>;
   const errors: Record<string, string> = {};
   const addError = (field: string, message: string) => {
     if (!errors[field]) errors[field] = message;
   };
+
+  const numeric = (field: keyof TradeInput) =>
+    parseNumeric(input[field], previous?.[field]);
+  for (const field of [
+    "entryPrice", "exitPrice", "markPrice", "margin", "leverage",
+    "tradingFees", "fundingFees", "stopLoss", "takeProfit",
+  ] as const) {
+    if (isProvided(input[field]) && numeric(field) === null) {
+      addError(field, numericError(input[field]));
+    }
+  }
 
   const symbol = readText(input.symbol).toUpperCase().replace(/\s+/g, "");
   if (!symbol) {
@@ -126,7 +197,7 @@ export function validateTradeInput(
     }
   }
 
-  const entryPrice = parseNumeric(input.entryPrice);
+  const entryPrice = numeric("entryPrice");
   if (entryPrice === null) {
     addError("entryPrice", "Entry price is required.");
   } else if (entryPrice <= 0) {
@@ -135,7 +206,7 @@ export function validateTradeInput(
 
   let exitPrice: number | null = null;
   if (isClosed) {
-    exitPrice = parseNumeric(input.exitPrice);
+    exitPrice = numeric("exitPrice");
     if (exitPrice === null) {
       addError("exitPrice", "Exit price is required for closed trades.");
     } else if (exitPrice <= 0) {
@@ -145,7 +216,7 @@ export function validateTradeInput(
 
   let markPrice: number | null = null;
   if (!isClosed) {
-    markPrice = parseNumeric(input.markPrice);
+    markPrice = numeric("markPrice");
     if (isProvided(input.markPrice) && markPrice === null) {
       addError("markPrice", "Mark price must be a number.");
     } else {
@@ -158,7 +229,7 @@ export function validateTradeInput(
     }
   }
 
-  const margin = parseNumeric(input.margin);
+  const margin = numeric("margin");
   if (margin === null) {
     addError("margin", "Margin is required.");
   } else if (margin <= 0) {
@@ -167,7 +238,7 @@ export function validateTradeInput(
     addError("margin", "Margin is above the supported limit.");
   }
 
-  const leverage = parseNumeric(input.leverage);
+  const leverage = numeric("leverage");
   if (leverage === null) {
     addError("leverage", "Leverage is required.");
   } else if (!Number.isInteger(leverage)) {
@@ -176,7 +247,7 @@ export function validateTradeInput(
     addError("leverage", "Leverage must be between 1× and 125×.");
   }
 
-  const tradingFees = parseNumeric(input.tradingFees);
+  const tradingFees = numeric("tradingFees");
   if (tradingFees === null) {
     addError("tradingFees", "Trading fees are required (use 0 if none).");
   } else if (tradingFees < 0) {
@@ -187,7 +258,7 @@ export function validateTradeInput(
 
   // Funding can be negative: a negative amount is a credit received.
   let fundingFees = 0;
-  const parsedFunding = parseNumeric(input.fundingFees);
+  const parsedFunding = numeric("fundingFees");
   if (isProvided(input.fundingFees)) {
     if (parsedFunding === null) {
       addError("fundingFees", "Funding fees must be a number.");
@@ -199,7 +270,7 @@ export function validateTradeInput(
     addError("fundingFees", "Funding fees are above the supported limit.");
   }
 
-  const stopLoss = parseNumeric(input.stopLoss);
+  const stopLoss = numeric("stopLoss");
   if (isProvided(input.stopLoss) && stopLoss === null) {
     addError("stopLoss", "Stop loss must be a number.");
   } else if (stopLoss !== null) {
@@ -216,7 +287,7 @@ export function validateTradeInput(
     }
   }
 
-  const takeProfit = parseNumeric(input.takeProfit);
+  const takeProfit = numeric("takeProfit");
   if (isProvided(input.takeProfit) && takeProfit === null) {
     addError("takeProfit", "Take profit must be a number.");
   } else if (takeProfit !== null) {
@@ -272,29 +343,84 @@ export function validateTradeInput(
     exitTime = "";
   }
 
-  return {
-    value: {
-      symbol,
-      side: side as TradeSide,
-      status: status as TradeStatus,
-      entryDate,
-      entryTime,
-      exitDate: isClosed ? exitDate : null,
-      exitTime: isClosed ? exitTime : null,
-      entryPrice: entryPrice as number,
-      exitPrice: isClosed ? exitPrice : null,
-      markPrice: isClosed ? null : markPrice,
-      margin: margin as number,
-      leverage: leverage as number,
-      tradingFees: tradingFees as number,
-      fundingFees,
-      stopLoss,
-      takeProfit,
-      strategy,
-      notes,
-    },
-    errors: {},
+  const value: TradeInput = {
+    symbol,
+    side: side as TradeSide,
+    status: status as TradeStatus,
+    entryDate,
+    entryTime,
+    exitDate: isClosed ? exitDate : null,
+    exitTime: isClosed ? exitTime : null,
+    entryPrice: entryPrice as number,
+    exitPrice: isClosed ? exitPrice : null,
+    markPrice: isClosed ? null : markPrice,
+    margin: margin as number,
+    leverage: leverage as number,
+    tradingFees: tradingFees as number,
+    fundingFees,
+    stopLoss,
+    takeProfit,
+    strategy,
+    notes,
   };
+  const metricErrors = positionErrors(value);
+  return Object.keys(metricErrors).length
+    ? { value: null, errors: metricErrors }
+    : { value, errors: {} };
+}
+
+// Check the actual reporting values, including the unrounded size/entry
+// ratio: the display helper historically maps infinite quantities to zero.
+function positionErrors(input: TradeInput): Record<string, string> {
+  const metrics = calculatePosition(input);
+  const valuation = input.status === "Closed" ? "exitPrice" : "markPrice";
+  const quantity = (input.margin * input.leverage) / input.entryPrice;
+  if (!Number.isFinite(metrics.positionSize) || metrics.positionSize <= 0) {
+    return { margin: "Position size must remain positive at eight decimal places." };
+  }
+  if (!Number.isFinite(quantity) || quantity > Number.MAX_SAFE_INTEGER ||
+      !Number.isFinite(metrics.quantity) || metrics.quantity <= 0) {
+    return { entryPrice: "Calculated quantity is outside the supported range. Check entry price and margin." };
+  }
+  // Cent and four-place percentage reports need safe scaled integer units.
+  if (![metrics.grossPnl, metrics.netPnl].every((n) =>
+    Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER / 100
+  )) {
+    return { [valuation]: "Calculated P&L exceeds cent precision. Check prices, margin and fees." };
+  }
+  if (![metrics.roi, metrics.returnOnNotional].every((n) =>
+    Number.isFinite(n) && Math.abs(n) <= Number.MAX_SAFE_INTEGER / 10_000
+  )) {
+    return { margin: "Calculated return exceeds supported precision. Check margin, prices and fees." };
+  }
+  if (!Number.isFinite(metrics.breakEvenPrice) ||
+      Math.abs(metrics.breakEvenPrice) > Number.MAX_SAFE_INTEGER) {
+    return { entryPrice: "Calculated break-even price is outside the supported range." };
+  }
+  return {};
+}
+
+// Input-only rows (including CSV replacements) have no stored identity.
+export function snapshotBaseline(row: TradeInput & Partial<TradeRecord>): TradeInput | undefined {
+  return row?.id && row.createdAt && row.updatedAt ? row : undefined;
+}
+
+// Repository callers can bypass the HTTP layer. Preflight the entire batch
+// before opening a write transaction, including replacement deletes.
+export function assertSupportedPositions(
+  trades: TradeInput[],
+  source?: TradeInput | "restore",
+) {
+  for (const trade of trades) {
+    // Only the restore path carries validated snapshot numbers. Edits use
+    // the original database record; creates and CSV imports have no baseline.
+    const previous = source === "restore" ? snapshotBaseline(trade) : source;
+    const result = validateTradeInput(trade, undefined, previous);
+    if (!result.value) {
+      throw new RangeError(Object.entries(result.errors)
+        .map(([field, message]) => field + ": " + message).join(" "));
+    }
+  }
 }
 
 export interface SettingsValidationResult {
@@ -302,14 +428,16 @@ export interface SettingsValidationResult {
   errors: Record<string, string>;
 }
 
-export function validateSettingsInput(raw: unknown): SettingsValidationResult {
+export function validateSettingsInput(raw: unknown, previousBalance?: number): SettingsValidationResult {
   const input = (raw ?? {}) as Record<string, unknown>;
   const errors: Record<string, string> = {};
-  const initialBalance = parseNumeric(input.initialBalance);
+  const initialBalance = parseNumeric(input.initialBalance, previousBalance);
   const currency = normalizeCurrency(input.currency);
 
   if (initialBalance === null) {
-    errors.initialBalance = "Initial balance is required.";
+    errors.initialBalance = isProvided(input.initialBalance)
+      ? numericError(input.initialBalance)
+      : "Initial balance is required.";
   } else if (initialBalance <= 0) {
     errors.initialBalance = "Initial balance must be greater than zero.";
   } else if (initialBalance > 1_000_000_000_000) {

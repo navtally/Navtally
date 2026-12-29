@@ -2,12 +2,14 @@ export interface ApiErrorShape {
   error: string;
   fieldErrors?: Record<string, string>;
   details?: string[];
+  preview?: number[];
 }
 
 export class ApiError extends Error {
   readonly status: number;
   readonly fieldErrors?: Record<string, string>;
   readonly details?: string[];
+  readonly preview?: number[];
 
   constructor(status: number, payload: ApiErrorShape) {
     super(payload.error);
@@ -15,6 +17,7 @@ export class ApiError extends Error {
     this.status = status;
     this.fieldErrors = payload.fieldErrors;
     this.details = payload.details;
+    this.preview = payload.preview;
   }
 }
 
@@ -52,6 +55,9 @@ export async function apiRequest<T>(
         record.fieldErrors && typeof record.fieldErrors === "object"
           ? (record.fieldErrors as Record<string, string>)
           : undefined,
+      preview: Array.isArray(record.preview) &&
+        record.preview.every((index) => Number.isSafeInteger(index) && index >= 0)
+        ? record.preview : undefined,
       details: Array.isArray(record.details)
         ? record.details.filter((item): item is string => typeof item === "string")
         : undefined,
