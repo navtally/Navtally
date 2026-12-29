@@ -13,7 +13,7 @@ import type {
   JournalSettings,
   ThemePreference,
 } from "@/lib/types";
-import { validateSettingsInput } from "@/lib/validation";
+import { decimalText, validateSettingsInput } from "@/lib/validation";
 
 interface SettingsModalProps {
   open: boolean;
@@ -45,7 +45,7 @@ export function SettingsModal({
   onSaved,
 }: SettingsModalProps) {
   const { t, format, updateSettings, language: activeLanguage } = useApp();
-  const [balance, setBalance] = useState(String(settings.initialBalance));
+  const [balance, setBalance] = useState(decimalText(settings.initialBalance));
   const [currency, setCurrency] = useState<Currency>(settings.currency);
   const [language, setLanguage] = useState<AppLanguage>(settings.language);
   const [theme, setTheme] = useState<ThemePreference>(settings.theme);
@@ -62,7 +62,7 @@ export function SettingsModal({
     const key = `${settings.initialBalance}:${settings.currency}:${settings.language}:${settings.theme}`;
     if (resetKey.current === key) return;
     resetKey.current = key;
-    setBalance(String(settings.initialBalance));
+    setBalance(decimalText(settings.initialBalance));
     setCurrency(settings.currency);
     setLanguage(settings.language);
     setTheme(settings.theme);
@@ -191,9 +191,8 @@ export function SettingsModal({
               <div className="relative mt-1.5">
                 <input
                   id="settings-balance"
-                  type="number"
-                  step="any"
-                  min="0"
+                  type="text"
+                  inputMode="decimal"
                   value={balance}
                   onChange={(event) => {
                     setBalance(event.target.value);

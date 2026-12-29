@@ -448,11 +448,11 @@ function summarize(
     averageHoldMinutes: round(average(holdMinutes), 0),
     bestTrade:
       closed.length > 0
-        ? round(Math.max(...closed.map((trade) => trade.netPnl)), 2)
+        ? round(closed.reduce((best, trade) => Math.max(best, trade.netPnl), -Infinity), 2)
         : 0,
     worstTrade:
       closed.length > 0
-        ? round(Math.min(...closed.map((trade) => trade.netPnl)), 2)
+        ? round(closed.reduce((worst, trade) => Math.min(worst, trade.netPnl), Infinity), 2)
         : 0,
     bestDay: dailyPnls.length > 0 ? Math.max(...dailyPnls) : 0,
     worstDay: dailyPnls.length > 0 ? Math.min(...dailyPnls) : 0,

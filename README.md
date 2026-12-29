@@ -22,7 +22,7 @@
   <a href="https://github.com/navtally/Navtally/actions/workflows/ci.yml"><img alt="CI workflow status" src="https://img.shields.io/github/actions/workflow/status/navtally/Navtally/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI&labelColor=08131F"></a>
   <a href="https://github.com/navtally/Navtally/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/navtally/Navtally?style=for-the-badge&logo=github&logoColor=F4F7FA&color=007E77&labelColor=08131F"></a>
   <a href="https://github.com/navtally/Navtally/forks"><img alt="GitHub forks" src="https://img.shields.io/github/forks/navtally/Navtally?style=for-the-badge&logo=github&logoColor=F4F7FA&color=007E77&labelColor=08131F"></a>
-  <a href="https://github.com/navtally/Navtally"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-007E77?style=for-the-badge&labelColor=08131F"></a>
+  <a href="https://github.com/navtally/Navtally"><img alt="Version 1.0.1" src="https://img.shields.io/badge/version-1.0.1-007E77?style=for-the-badge&labelColor=08131F"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-007E77?style=for-the-badge&labelColor=08131F"></a>
   <a href="https://nodejs.org"><img alt="Node.js 22.13.0 or newer" src="https://img.shields.io/badge/Node.js-%E2%89%A522.13.0-007E77?style=for-the-badge&logo=nodedotjs&logoColor=00C9BA&labelColor=08131F"></a>
   <a href="#data-privacy-and-persistence"><img alt="Local-first, no cloud" src="https://img.shields.io/badge/Local--first-No%20Cloud-007E77?style=for-the-badge&labelColor=08131F"></a>
@@ -179,7 +179,11 @@ Backups are explicit:
   the backup.
 - **Trades CSV** exports the trade log for spreadsheets.
 - Restoring a JSON backup replaces the current journal in one transaction; CSV imports can append or
-  replace trades.
+  replace trades. The 8 MB file limit applies to CSV. JSON backups retain trade IDs and timestamps.
+- CSV append checks the journal and earlier rows in the file. Replace checks only earlier file rows.
+  Review exact matches and choose **Skip duplicates** or **Keep all rows**.
+- Enter decimals with a dot and no thousands separators. Net P&L includes fees and signed funding
+  before rounding to cents per trade. Exact half cents round away from zero.
 - Malformed files are validated first and leave the database unchanged.
 
 The `data/` directory is git-ignored; Navtally itself does not upload this data.

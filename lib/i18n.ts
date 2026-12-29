@@ -408,6 +408,15 @@ export const MESSAGES_FA: Record<string, string> = {
     "نسخهٔ پشتیبان بازیابی شد. تعداد معاملات بازیابی‌شده: {{count}}.",
   "Imported {{count}} trade.": "{{count}} معامله وارد شد.",
   "Imported {{count}} trades.": "{{count}} معامله وارد شد.",
+  "Exact duplicate trades": "معاملات کاملاً تکراری",
+  "Showing the first 100 matches.": "۱۰۰ مورد نخست نمایش داده می‌شود.",
+  "Skip duplicates": "رد کردن تکراری‌ها",
+  "Invalid or duplicate trade ID.": "شناسهٔ معامله نامعتبر یا تکراری است.",
+  "Invalid trade timestamp.": "زمان ثبت معامله نامعتبر است.",
+  "Too many columns. Check decimal separators.": "تعداد ستون‌ها بیش از حد است. جداکننده‌های اعشار را بررسی کنید.",
+  "Keep all rows": "حفظ همهٔ ردیف‌ها",
+  "Review duplicate trades before importing.": "پیش از ورود، معاملات تکراری را بررسی کنید.",
+  "Use a decimal number with a dot and no grouping separators.": "عدد را با نقطهٔ اعشار و بدون جداکنندهٔ هزارگان وارد کنید.",
   "Import failed.": "ورود داده ناموفق بود.",
   "Navtally checks the file before saving. If it finds an error, your journal stays as it is.":
     "نَو تَلی فایل را پیش از ذخیره بررسی می‌کند. اگر فایل خطایی داشته باشد، ژورنال بدون تغییر می‌ماند.",
@@ -497,8 +506,6 @@ export const MESSAGES_FA: Record<string, string> = {
     "فایل پشتیبان نسخهٔ ۱ را انتخاب کنید. نسخهٔ این فایل متفاوت است یا مشخص نشده است.",
   "Backup has no trades array.":
     "فهرست معاملات در فایل پشتیبان وجود ندارد یا معتبر نیست.",
-  "Backup contains too many trades (maximum 20,000).":
-    "فایل پشتیبان معاملات بیش از حد دارد (حداکثر ۲۰٬۰۰۰).",
   "Request body must be valid JSON.": "بدنهٔ درخواست باید JSON معتبر باشد.",
   "Request host is not allowed.": "میزبان درخواست مجاز نیست.",
   "Unsupported CSV version marker.": "نشانگر نسخهٔ CSV پشتیبانی نمی‌شود.",

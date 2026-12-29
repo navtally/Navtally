@@ -23,23 +23,34 @@ function readText(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function parseNumeric(value: unknown): number | null {
+// Expand tiny prices printed in exponential notation for plain-decimal fields.
+export function decimalText(value: number): string {
+  const text = String(value);
+  if (!text.includes("e")) return text;
+  const [mantissa, exponent] = Math.abs(value).toString().split("e");
+  const digits = mantissa.replace(".", "");
+  const point = 1 + Number(exponent);
+  const sign = value < 0 ? "-" : "";
+  if (point <= 0) return sign + "0." + "0".repeat(-point) + digits;
+  if (point >= digits.length) return sign + digits.padEnd(point, "0");
+  return sign + digits.slice(0, point) + "." + digits.slice(point);
+}
+
+export function parseNumeric(value: unknown): number | null {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : null;
   }
   if (typeof value !== "string" || value.trim() === "") return null;
-  const cleaned = value
-    .replace(/[,\s₮$]/g, "")
-    .replace(/usdt$/i, "")
-    .trim();
-  if (cleaned === "") return null;
+  const cleaned = value.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(cleaned)) return null;
   const parsed = Number(cleaned);
+  if (parsed === 0 && /[1-9]/.test(cleaned)) return null;
   return Number.isFinite(parsed) ? parsed : null;
 }
 
 function isProvided(value: unknown): boolean {
   if (value === null || value === undefined) return false;
-  if (typeof value === "string") return value.trim() !== "";
+  if (typeof value === "string") return value !== "";
   return true;
 }
 
@@ -76,6 +87,15 @@ export function validateTradeInput(
   const addError = (field: string, message: string) => {
     if (!errors[field]) errors[field] = message;
   };
+
+  for (const field of [
+    "entryPrice", "exitPrice", "markPrice", "margin", "leverage",
+    "tradingFees", "fundingFees", "stopLoss", "takeProfit",
+  ]) {
+    if (isProvided(input[field]) && parseNumeric(input[field]) === null) {
+      addError(field, "Use a decimal number with a dot and no grouping separators.");
+    }
+  }
 
   const symbol = readText(input.symbol).toUpperCase().replace(/\s+/g, "");
   if (!symbol) {
@@ -309,7 +329,9 @@ export function validateSettingsInput(raw: unknown): SettingsValidationResult {
   const currency = normalizeCurrency(input.currency);
 
   if (initialBalance === null) {
-    errors.initialBalance = "Initial balance is required.";
+    errors.initialBalance = isProvided(input.initialBalance)
+      ? "Use a decimal number with a dot and no grouping separators."
+      : "Initial balance is required.";
   } else if (initialBalance <= 0) {
     errors.initialBalance = "Initial balance must be greater than zero.";
   } else if (initialBalance > 1_000_000_000_000) {

@@ -216,7 +216,8 @@ export async function readJsonBody(
     return { ok: false, response: reject(400, BODY_INVALID_MESSAGE) };
   }
 
-  const chunks: Uint8Array[] = [];
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let text = "";
   let total = 0;
   try {
     for (;;) {
@@ -227,20 +228,13 @@ export async function readJsonBody(
         await reader.cancel().catch(() => undefined);
         return { ok: false, response: reject(413, BODY_TOO_LARGE_MESSAGE) };
       }
-      chunks.push(value);
+      text += decoder.decode(value, { stream: true });
     }
+    text += decoder.decode();
   } catch {
     return { ok: false, response: reject(400, BODY_INVALID_MESSAGE) };
   }
 
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  const text = new TextDecoder("utf-8").decode(bytes);
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch {

@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
+import type { RestoredTrade } from "@/lib/csv";
 import { calculatePosition } from "@/lib/finance";
 import { coerceLanguage, coerceTheme } from "@/lib/preferences";
 import type {
@@ -274,7 +275,7 @@ export function listTrades(): TradeRecord[] {
   const rows = db
     .prepare(
       `SELECT * FROM trades
-       ORDER BY entry_date DESC, entry_time DESC, created_at DESC`,
+       ORDER BY entry_date DESC, entry_time DESC, created_at DESC, id DESC`,
     )
     .all() as unknown as TradeRow[];
 
@@ -405,10 +406,14 @@ export function appendTrades(trades: TradeInput[]): number {
   }
 }
 
-export function replaceJournal(input: {
+interface Replacement {
   settings?: { initialBalance: number; currency: Currency };
-  trades: TradeInput[];
-}): void {
+  trades: RestoredTrade[];
+}
+
+export function replaceJournal(input: Replacement): void;
+export function replaceJournal<T>(input: Replacement, beforeCommit: () => T): T;
+export function replaceJournal<T>(input: Replacement, beforeCommit?: () => T) {
   const db = getDatabase();
   const now = new Date().toISOString();
   const insert = db.prepare(INSERT_SQL);
@@ -417,8 +422,8 @@ export function replaceJournal(input: {
   try {
     db.prepare("DELETE FROM trades").run();
     for (const trade of input.trades) {
-      const createdAt = now;
-      insert.run(...insertParams(randomUUID(), trade, createdAt, createdAt));
+      const createdAt = trade.createdAt ?? now;
+      insert.run(...insertParams(trade.id ?? randomUUID(), trade, createdAt, trade.updatedAt ?? createdAt));
     }
     if (input.settings) {
       db.prepare(
@@ -431,7 +436,11 @@ export function replaceJournal(input: {
         now,
       );
     }
+    // A large restore may fail while constructing the journal response.
+    // Finish that synchronous work while rollback is still possible.
+    const result = beforeCommit?.();
     db.exec("COMMIT");
+    return result;
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;

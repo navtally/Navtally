@@ -1,5 +1,5 @@
 /**
- * Import limits are defined once, in bytes, and shared by the browser file
+ * CSV import limits are defined once, in bytes, and shared by the browser file
  * picker and the import API route. 8 MB is decimal here (8,000,000 bytes),
  * matching the previous character-count limit while removing the ambiguity
  * between characters and UTF-8 bytes.
@@ -7,7 +7,7 @@
 export const MAX_IMPORT_BYTES = 8_000_000;
 
 /**
- * The JSON envelope around an import is bounded by the worst case of
+ * The JSON envelope around a CSV import is bounded by the worst case of
  * `JSON.stringify`, not by an average case: every control character in the
  * decoded content (0x00–0x1F) is serialized as a six-byte `\u00XX` escape, so
  * one decoded byte can become six envelope bytes. Quotes and backslashes expand
