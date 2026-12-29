@@ -1,3 +1,4 @@
+import { parseJournalJson } from "@/lib/validation";
 import {
   MAX_JSON_BODY_BYTES,
   utf8ByteLength,
@@ -236,7 +237,7 @@ export async function readJsonBody(
   }
 
   try {
-    return { ok: true, value: JSON.parse(text) };
+    return { ok: true, value: parseJournalJson(text) };
   } catch {
     return { ok: false, response: reject(400, BODY_INVALID_MESSAGE) };
   }

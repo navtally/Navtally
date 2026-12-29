@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 import type { RestoredTrade } from "@/lib/csv";
+import { assertSupportedPositions } from "@/lib/validation";
 import { calculatePosition } from "@/lib/finance";
 import { coerceLanguage, coerceTheme } from "@/lib/preferences";
 import type {
@@ -336,6 +337,7 @@ export function createTrade(
   input: TradeInput,
   id = randomUUID(),
 ): TradeRecord {
+  assertSupportedPositions([input]);
   const db = getDatabase();
   const now = new Date().toISOString();
   db.prepare(INSERT_SQL).run(...insertParams(id, input, now, now));
@@ -345,6 +347,7 @@ export function createTrade(
 }
 
 export function updateTrade(id: string, input: TradeInput): TradeRecord | null {
+  assertSupportedPositions([input]);
   const db = getDatabase();
   if (!getTrade(id)) return null;
   const now = new Date().toISOString();
@@ -389,6 +392,7 @@ export function deleteTrade(id: string): boolean {
 }
 
 export function appendTrades(trades: TradeInput[]): number {
+  assertSupportedPositions(trades);
   const db = getDatabase();
   const now = new Date().toISOString();
   const insert = db.prepare(INSERT_SQL);
@@ -414,6 +418,7 @@ interface Replacement {
 export function replaceJournal(input: Replacement): void;
 export function replaceJournal<T>(input: Replacement, beforeCommit: () => T): T;
 export function replaceJournal<T>(input: Replacement, beforeCommit?: () => T) {
+  assertSupportedPositions(input.trades);
   const db = getDatabase();
   const now = new Date().toISOString();
   const insert = db.prepare(INSERT_SQL);

@@ -9,6 +9,7 @@ import type {
 } from "@/lib/types";
 import {
   decimalText,
+  parseJournalJson,
   validateSettingsInput,
   validateTradeInput,
 } from "@/lib/validation";
@@ -393,7 +394,7 @@ export function parseBackup(
 ): BackupImportResult {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = parseJournalJson(text);
   } catch {
     return { settings: null, trades: [], errors: ["File is not valid JSON."] };
   }

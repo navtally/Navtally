@@ -36,6 +36,7 @@ export async function POST(request: Request) {
     mode?: unknown;
     duplicates?: unknown;
     preview?: unknown;
+    reviewRequired?: unknown;
   };
 
   if (payload.kind !== "csv" && payload.kind !== "json") {
@@ -72,12 +73,11 @@ export async function POST(request: Request) {
       const mode = payload.mode === "replace" ? "replace" : "append";
       const indexes = duplicateIndexes(result.trades, mode === "append" ? listTrades() : []);
       const hadMatches = Array.isArray(payload.preview) && payload.preview.length > 0;
-      if ((indexes.length > 0 || hadMatches) && (
-        (payload.duplicates !== "skip" && payload.duplicates !== "retain") ||
-        JSON.stringify(payload.preview) !== JSON.stringify(indexes)
-      )) {
+      const needsReview = indexes.length > 0 || hadMatches || payload.reviewRequired === true;
+      const consent = payload.duplicates === "skip" || payload.duplicates === "retain";
+      if (needsReview && (!consent || JSON.stringify(payload.preview) !== JSON.stringify(indexes))) {
         return Response.json(
-          { error: "Review duplicate trades before importing." },
+          { error: "Review duplicate trades before importing.", preview: indexes },
           { status: 409 },
         );
       }
