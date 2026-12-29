@@ -84,7 +84,7 @@ export function SettingsModal({
     const result = validateSettingsInput({
       initialBalance: balance,
       currency,
-    });
+    }, settings.initialBalance);
     if (!result.value) {
       setErrors(
         Object.fromEntries(

@@ -10,6 +10,7 @@ import type {
   Currency,
   ThemePreference,
   TradeInput,
+  TradeRecord,
   TradeSide,
   TradeStatus,
 } from "@/lib/types";
@@ -51,18 +52,30 @@ function supportedPrecision(text: string): boolean {
   return !count || (count <= 15 && places <= 18 && count - places <= 15);
 }
 
-// Node 22 supplies the original numeric token. Preserve excessive precision
-// as text for field validation instead of silently accepting a rounded double.
+// A v1 export uses JSON.stringify's shortest round-tripping binary64 token.
+// Keep noncanonical excess digits as text so JSON.parse cannot silently
+// collapse a changed value onto the existing number before field validation.
 export function parseJournalJson(text: string): unknown {
   return JSON.parse(text, (_key, value, context?: { source?: string }) => {
-    if (typeof value === "number" && context?.source && !supportedPrecision(context.source)) {
+    if (
+      typeof value === "number" && context?.source &&
+      !supportedPrecision(context.source) && context.source !== JSON.stringify(value)
+    ) {
       return context.source;
     }
     return value;
   });
 }
 
-export function parseNumeric(value: unknown): number | null {
+export function parseNumeric(value: unknown, stored?: unknown): number | null {
+  // Permit the original binary64 value or its unchanged plain-decimal form.
+  // Never compare a newly entered string after coercing it to a double.
+  if (typeof stored === "number" && Number.isFinite(stored)) {
+    const text = decimalText(stored);
+    if ((Object.is(value, stored) || value === text) && Object.is(Number(text), stored)) {
+      return stored;
+    }
+  }
   if (typeof value === "number") {
     return Number.isFinite(value) && supportedPrecision(String(value)) ? value : null;
   }
@@ -116,6 +129,7 @@ export function normalizeCurrency(value: unknown): Currency | null {
 export function validateTradeInput(
   raw: unknown,
   today = todayIsoUtc(),
+  previous?: TradeInput | null,
 ): ValidationResult {
   const input = (raw ?? {}) as Record<string, unknown>;
   const errors: Record<string, string> = {};
@@ -123,11 +137,13 @@ export function validateTradeInput(
     if (!errors[field]) errors[field] = message;
   };
 
+  const numeric = (field: keyof TradeInput) =>
+    parseNumeric(input[field], previous?.[field]);
   for (const field of [
     "entryPrice", "exitPrice", "markPrice", "margin", "leverage",
     "tradingFees", "fundingFees", "stopLoss", "takeProfit",
-  ]) {
-    if (isProvided(input[field]) && parseNumeric(input[field]) === null) {
+  ] as const) {
+    if (isProvided(input[field]) && numeric(field) === null) {
       addError(field, numericError(input[field]));
     }
   }
@@ -181,7 +197,7 @@ export function validateTradeInput(
     }
   }
 
-  const entryPrice = parseNumeric(input.entryPrice);
+  const entryPrice = numeric("entryPrice");
   if (entryPrice === null) {
     addError("entryPrice", "Entry price is required.");
   } else if (entryPrice <= 0) {
@@ -190,7 +206,7 @@ export function validateTradeInput(
 
   let exitPrice: number | null = null;
   if (isClosed) {
-    exitPrice = parseNumeric(input.exitPrice);
+    exitPrice = numeric("exitPrice");
     if (exitPrice === null) {
       addError("exitPrice", "Exit price is required for closed trades.");
     } else if (exitPrice <= 0) {
@@ -200,7 +216,7 @@ export function validateTradeInput(
 
   let markPrice: number | null = null;
   if (!isClosed) {
-    markPrice = parseNumeric(input.markPrice);
+    markPrice = numeric("markPrice");
     if (isProvided(input.markPrice) && markPrice === null) {
       addError("markPrice", "Mark price must be a number.");
     } else {
@@ -213,7 +229,7 @@ export function validateTradeInput(
     }
   }
 
-  const margin = parseNumeric(input.margin);
+  const margin = numeric("margin");
   if (margin === null) {
     addError("margin", "Margin is required.");
   } else if (margin <= 0) {
@@ -222,7 +238,7 @@ export function validateTradeInput(
     addError("margin", "Margin is above the supported limit.");
   }
 
-  const leverage = parseNumeric(input.leverage);
+  const leverage = numeric("leverage");
   if (leverage === null) {
     addError("leverage", "Leverage is required.");
   } else if (!Number.isInteger(leverage)) {
@@ -231,7 +247,7 @@ export function validateTradeInput(
     addError("leverage", "Leverage must be between 1× and 125×.");
   }
 
-  const tradingFees = parseNumeric(input.tradingFees);
+  const tradingFees = numeric("tradingFees");
   if (tradingFees === null) {
     addError("tradingFees", "Trading fees are required (use 0 if none).");
   } else if (tradingFees < 0) {
@@ -242,7 +258,7 @@ export function validateTradeInput(
 
   // Funding can be negative: a negative amount is a credit received.
   let fundingFees = 0;
-  const parsedFunding = parseNumeric(input.fundingFees);
+  const parsedFunding = numeric("fundingFees");
   if (isProvided(input.fundingFees)) {
     if (parsedFunding === null) {
       addError("fundingFees", "Funding fees must be a number.");
@@ -254,7 +270,7 @@ export function validateTradeInput(
     addError("fundingFees", "Funding fees are above the supported limit.");
   }
 
-  const stopLoss = parseNumeric(input.stopLoss);
+  const stopLoss = numeric("stopLoss");
   if (isProvided(input.stopLoss) && stopLoss === null) {
     addError("stopLoss", "Stop loss must be a number.");
   } else if (stopLoss !== null) {
@@ -271,7 +287,7 @@ export function validateTradeInput(
     }
   }
 
-  const takeProfit = parseNumeric(input.takeProfit);
+  const takeProfit = numeric("takeProfit");
   if (isProvided(input.takeProfit) && takeProfit === null) {
     addError("takeProfit", "Take profit must be a number.");
   } else if (takeProfit !== null) {
@@ -384,11 +400,22 @@ function positionErrors(input: TradeInput): Record<string, string> {
   return {};
 }
 
+// Input-only rows (including CSV replacements) have no stored identity.
+export function snapshotBaseline(row: TradeInput & Partial<TradeRecord>): TradeInput | undefined {
+  return row?.id && row.createdAt && row.updatedAt ? row : undefined;
+}
+
 // Repository callers can bypass the HTTP layer. Preflight the entire batch
 // before opening a write transaction, including replacement deletes.
-export function assertSupportedPositions(trades: TradeInput[]) {
+export function assertSupportedPositions(
+  trades: TradeInput[],
+  source?: TradeInput | "restore",
+) {
   for (const trade of trades) {
-    const result = validateTradeInput(trade);
+    // Only the restore path carries validated snapshot numbers. Edits use
+    // the original database record; creates and CSV imports have no baseline.
+    const previous = source === "restore" ? snapshotBaseline(trade) : source;
+    const result = validateTradeInput(trade, undefined, previous);
     if (!result.value) {
       throw new RangeError(Object.entries(result.errors)
         .map(([field, message]) => field + ": " + message).join(" "));
@@ -401,10 +428,10 @@ export interface SettingsValidationResult {
   errors: Record<string, string>;
 }
 
-export function validateSettingsInput(raw: unknown): SettingsValidationResult {
+export function validateSettingsInput(raw: unknown, previousBalance?: number): SettingsValidationResult {
   const input = (raw ?? {}) as Record<string, unknown>;
   const errors: Record<string, string> = {};
-  const initialBalance = parseNumeric(input.initialBalance);
+  const initialBalance = parseNumeric(input.initialBalance, previousBalance);
   const currency = normalizeCurrency(input.currency);
 
   if (initialBalance === null) {

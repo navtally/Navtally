@@ -10,6 +10,7 @@ import type {
 import {
   decimalText,
   parseJournalJson,
+  snapshotBaseline,
   validateSettingsInput,
   validateTradeInput,
 } from "@/lib/validation";
@@ -435,7 +436,14 @@ export function validateBackup(
     return { settings: null, trades: [], errors: ["Backup has no trades array."] };
   }
 
-  const settingsResult = validateSettingsInput(backup.settings);
+  // Only a stored snapshot can supply pre-existing binary64 values. Plain
+  // v1 input rows and quoted numbers still have to meet new-entry precision.
+  const snapshot = backup.app === BACKUP_APP_ID && typeof backup.exportedAt === "string" &&
+    Number.isFinite(Date.parse(backup.exportedAt));
+  const settingsResult = validateSettingsInput(
+    backup.settings,
+    snapshot ? backup.settings?.initialBalance : undefined,
+  );
   const errors: string[] = Object.entries(settingsResult.errors).map(
     ([field, message]) => `Settings · ${field}: ${message}`,
   );
@@ -444,7 +452,8 @@ export function validateBackup(
 
   backup.trades.forEach((item, index) => {
     if (errors.length >= 30) return;
-    const result = validateTradeInput(item, today);
+    const previous = snapshot ? snapshotBaseline(item) : undefined;
+    const result = validateTradeInput(item, today, previous);
     if (result.value) {
       // Legacy rows without identity follow file order for tied timestamps.
       const id = item.id ?? `legacy-${String(index).padStart(12, "0")}`;

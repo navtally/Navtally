@@ -347,9 +347,10 @@ export function createTrade(
 }
 
 export function updateTrade(id: string, input: TradeInput): TradeRecord | null {
-  assertSupportedPositions([input]);
+  const previous = getTrade(id);
+  if (!previous) return null;
+  assertSupportedPositions([input], previous);
   const db = getDatabase();
-  if (!getTrade(id)) return null;
   const now = new Date().toISOString();
   db.prepare(
     `UPDATE trades SET
@@ -418,7 +419,7 @@ interface Replacement {
 export function replaceJournal(input: Replacement): void;
 export function replaceJournal<T>(input: Replacement, beforeCommit: () => T): T;
 export function replaceJournal<T>(input: Replacement, beforeCommit?: () => T) {
-  assertSupportedPositions(input.trades);
+  assertSupportedPositions(input.trades, "restore");
   const db = getDatabase();
   const now = new Date().toISOString();
   const insert = db.prepare(INSERT_SQL);

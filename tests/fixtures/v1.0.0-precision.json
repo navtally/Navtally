@@ -1,0 +1,36 @@
+{
+  "app": "Northstar Trading Journal",
+  "version": 1,
+  "exportedAt": "2026-12-29T14:41:23.100Z",
+  "settings": {
+    "initialBalance": 1000.123456789012,
+    "currency": "USDT"
+  },
+  "trades": [
+    {
+      "symbol": "ETHUSDT",
+      "side": "Long",
+      "status": "Closed",
+      "entryDate": "2024-01-01",
+      "entryTime": "10:00",
+      "exitDate": "2024-01-01",
+      "exitTime": "11:00",
+      "entryPrice": 100,
+      "exitPrice": 102,
+      "markPrice": null,
+      "margin": 100,
+      "leverage": 1,
+      "tradingFees": 0.1234567890123456,
+      "fundingFees": -1.234567890123456e-8,
+      "stopLoss": null,
+      "takeProfit": null,
+      "strategy": "Synthetic",
+      "notes": "Synthetic v1.0.0 precision fixture",
+      "id": "ff244474-5fea-4486-b2a1-bfecd2ec92a4",
+      "positionSize": 100,
+      "quantity": 1,
+      "createdAt": "2026-12-29T14:41:23.096Z",
+      "updatedAt": "2026-12-29T14:41:23.096Z"
+    }
+  ]
+}

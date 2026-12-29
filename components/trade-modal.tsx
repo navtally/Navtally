@@ -104,10 +104,7 @@ function formFromTrade(trade: TradeView): FormState {
     exitTime: exit?.time ?? "",
     entryPrice: decimalText(trade.entryPrice),
     exitPrice: trade.exitPrice === null ? "" : decimalText(trade.exitPrice),
-    markPrice:
-      trade.markPrice === null
-        ? decimalText(trade.entryPrice)
-        : decimalText(trade.markPrice),
+    markPrice: trade.markPrice === null ? "" : decimalText(trade.markPrice),
     margin: decimalText(trade.margin),
     leverage: decimalText(trade.leverage),
     tradingFees: decimalText(trade.tradingFees),
@@ -119,8 +116,8 @@ function formFromTrade(trade: TradeView): FormState {
   };
 }
 
-function asNumber(value: string): number {
-  return parseNumeric(value) ?? 0;
+function asNumber(value: string, stored?: number | null): number {
+  return parseNumeric(value, stored) ?? 0;
 }
 
 const inputClass = (hasError: boolean) =>
@@ -258,12 +255,13 @@ export function TradeModal({
     }
   };
 
+  const original = mode === "edit" ? trade : null;
   const preview = useMemo(() => {
-    const entryPrice = asNumber(form.entryPrice);
-    const margin = asNumber(form.margin);
-    const leverage = asNumber(form.leverage);
-    const exitPrice = asNumber(form.exitPrice);
-    const markPrice = asNumber(form.markPrice) || entryPrice;
+    const entryPrice = asNumber(form.entryPrice, original?.entryPrice);
+    const margin = asNumber(form.margin, original?.margin);
+    const leverage = asNumber(form.leverage, original?.leverage);
+    const exitPrice = asNumber(form.exitPrice, original?.exitPrice);
+    const markPrice = asNumber(form.markPrice, original?.markPrice) || entryPrice;
     if (
       entryPrice <= 0 ||
       margin <= 0 ||
@@ -282,8 +280,8 @@ export function TradeModal({
       markPrice,
       margin,
       leverage,
-      tradingFees: asNumber(form.tradingFees),
-      fundingFees: asNumber(form.fundingFees),
+      tradingFees: asNumber(form.tradingFees, original?.tradingFees),
+      fundingFees: asNumber(form.fundingFees, original?.fundingFees),
     });
   }, [
     form.entryPrice,
@@ -295,6 +293,7 @@ export function TradeModal({
     form.side,
     form.status,
     form.tradingFees,
+    original,
   ]);
 
   const handleStatusChange = (status: TradeStatus) => {
@@ -331,7 +330,7 @@ export function TradeModal({
     if (submitting) return;
     setFormError(null);
 
-    const result = validateTradeInput(form, today);
+    const result = validateTradeInput(form, today, original);
     if (!result.value) {
       setErrors(translateFieldErrors(result.errors, language));
       setFormError(
@@ -997,8 +996,8 @@ export function TradeModal({
                       </span>
                       <span className="font-mono text-[11px] text-slate-400">
                         {format.formatMoney(
-                          asNumber(form.tradingFees) +
-                            asNumber(form.fundingFees),
+                          asNumber(form.tradingFees, original?.tradingFees) +
+                            asNumber(form.fundingFees, original?.fundingFees),
                           currency,
                         )}
                       </span>

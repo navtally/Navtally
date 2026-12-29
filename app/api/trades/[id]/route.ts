@@ -1,5 +1,5 @@
 import { guardApiRequest, readJsonBody } from "@/lib/api-security";
-import { deleteTrade, updateTrade } from "@/lib/db";
+import { deleteTrade, getTrade, updateTrade } from "@/lib/db";
 import { loadJournal } from "@/lib/journal";
 import { validateTradeInput } from "@/lib/validation";
 
@@ -19,7 +19,7 @@ export async function PUT(request: Request, context: RouteContext) {
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
 
-  const result = validateTradeInput(body.value);
+  const result = validateTradeInput(body.value, undefined, getTrade(id));
   if (!result.value) {
     return Response.json(
       {
